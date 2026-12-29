@@ -86,12 +86,37 @@ export function DxOView() {
 
   return (
     <div className="space-y-8">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-gradient">Decision Orchestrator</h1>
-        <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
-          Inspired by Microsoft's MAI-DxO research. Different AI models take specialized roles in turn, and a final model
-          makes the call.
-        </p>
+      <div className="space-y-4">
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl md:text-5xl font-bold text-gradient">Decision Orchestrator</h1>
+          <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
+            Inspired by Microsoft's MAI-DxO research. Different AI models take specialized roles in turn, and a final model
+            makes the call.
+          </p>
+        </div>
+
+        {!started && (
+          <section className="card p-4 sm:p-5 bg-gradient-to-br from-deepr-card to-deepr-accent/5 border-deepr-accent/30">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-deepr-accent/20 rounded-full flex items-center justify-center flex-shrink-0">
+                <GitBranch className="w-5 h-5 text-deepr-accent" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-deepr-text mb-1">How DxO Works</h2>
+                <div className="text-sm text-deepr-text-muted space-y-1">
+                  <p>The Decision Orchestrator (DxO) assigns specialized roles to different AI models:</p>
+                  <ol className="list-decimal list-inside space-y-0.5">
+                    <li><strong className="text-deepr-text">Lead Researcher</strong> provides initial analysis and recommendations</li>
+                    <li><strong className="text-deepr-text">Critical Reviewer</strong> identifies gaps, weaknesses, and alternatives</li>
+                    <li><strong className="text-deepr-text">Domain Expert</strong> adds specialized knowledge and best practices</li>
+                    <li><strong className="text-deepr-text">Data Analyst</strong> provides quantitative analysis</li>
+                    <li><strong className="text-deepr-text">Final Decision</strong> synthesizes all inputs into a revised recommendation</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
 
       <QuestionInput onSubmit={handleSubmit} isLoading={isLoading} onReset={handleReset} hasResults={!!started} maxChars={maxChars} />
@@ -177,30 +202,6 @@ export function DxOView() {
         </div>
       )}
 
-      {!started && (
-        <div className="mt-12">
-          <div className="card bg-gradient-to-br from-deepr-card to-deepr-accent/5 border-deepr-accent/30">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-deepr-accent/20 rounded-full flex items-center justify-center flex-shrink-0">
-                <GitBranch className="w-6 h-6 text-deepr-accent" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-deepr-text mb-2">How DxO Works</h3>
-                <div className="text-deepr-text-muted space-y-2">
-                  <p>The Decision Orchestrator (DxO) assigns specialized roles to different AI models:</p>
-                  <ol className="list-decimal list-inside space-y-1 ml-2">
-                    <li><strong className="text-deepr-text">Lead Researcher</strong> provides initial analysis and recommendations</li>
-                    <li><strong className="text-deepr-text">Critical Reviewer</strong> identifies gaps, weaknesses, and alternatives</li>
-                    <li><strong className="text-deepr-text">Domain Expert</strong> adds specialized knowledge and best practices</li>
-                    <li><strong className="text-deepr-text">Data Analyst</strong> provides quantitative analysis</li>
-                    <li><strong className="text-deepr-text">Final Decision</strong> synthesizes all inputs into a revised recommendation</li>
-                  </ol>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

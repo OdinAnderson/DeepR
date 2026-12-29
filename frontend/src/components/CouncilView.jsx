@@ -100,12 +100,33 @@ export function CouncilView() {
 
   return (
     <div className="space-y-8">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-gradient">AI Council</h1>
-        <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
-          Send your prompt to several AI models at once, then let a Chairman model synthesize their answers.
-          Inspired by Karpathy's council pattern.
-        </p>
+      <div className="space-y-4">
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl md:text-5xl font-bold text-gradient">AI Council</h1>
+          <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
+            Send your prompt to several AI models at once, then let a Chairman model synthesize their answers.
+            Inspired by Karpathy's council pattern.
+          </p>
+        </div>
+
+        {!started && (
+          <section className="card p-4 sm:p-5" aria-labelledby="council-how-it-works">
+            <h2 id="council-how-it-works" className="text-lg font-semibold text-deepr-text mb-3">How It Works</h2>
+            <ol className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {howItWorks.map((item) => (
+                <li key={item.step} className="flex items-start gap-3">
+                  <span className="w-7 h-7 flex-shrink-0 rounded-full bg-gradient-to-br from-deepr-accent to-deepr-info flex items-center justify-center text-sm font-bold text-white">
+                    {item.step}
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-semibold text-deepr-text">{item.title}</h3>
+                    <p className="text-sm text-deepr-text-muted">{item.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </div>
 
       <QuestionInput
@@ -190,22 +211,6 @@ export function CouncilView() {
         </div>
       )}
 
-      {!started && (
-        <div className="mt-12">
-          <h2 className="text-2xl font-bold text-center text-deepr-text mb-8">How It Works</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {howItWorks.map((item) => (
-              <div key={item.step} className="card text-center">
-                <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-gradient-to-br from-deepr-accent to-deepr-info flex items-center justify-center">
-                  <span className="text-xl font-bold text-white">{item.step}</span>
-                </div>
-                <h3 className="text-lg font-semibold text-deepr-text mb-2">{item.title}</h3>
-                <p className="text-sm text-deepr-text-muted">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

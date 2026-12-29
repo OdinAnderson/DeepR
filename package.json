@@ -13,6 +13,6 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "proxy": "node scripts/prefix-proxy.mjs",
-    "test": "node --test"
+    "test": "node --test test/unit.test.mjs test/runs.test.mjs test/limits.test.mjs test/prefix.test.mjs"
   }
 }

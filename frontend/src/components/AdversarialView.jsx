@@ -250,12 +250,36 @@ export function AdversarialView() {
 
   return (
     <div className="space-y-8">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-gradient">Adversarial Debate</h1>
-        <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
-          An Advocate argues, a Challenger attacks the argument, and an Arbiter judges, over one or more rounds, to reach a
-          refined conclusion.
-        </p>
+      <div className="space-y-4">
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl md:text-5xl font-bold text-gradient">Adversarial Debate</h1>
+          <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
+            An Advocate argues, a Challenger attacks the argument, and an Arbiter judges, over one or more rounds, to reach a
+            refined conclusion.
+          </p>
+        </div>
+
+        {!started && (
+          <section className="card p-4 sm:p-5 bg-gradient-to-br from-deepr-card to-deepr-accent/5 border-deepr-accent/30">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-deepr-accent/20 rounded-full flex items-center justify-center flex-shrink-0">
+                <Swords className="w-5 h-5 text-deepr-accent" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-deepr-text mb-1">How Adversarial Debate Works</h2>
+                <div className="text-sm text-deepr-text-muted space-y-1">
+                  <p>Three roles debate in rounds:</p>
+                  <ol className="list-decimal list-inside space-y-0.5">
+                    <li><strong className="text-deepr-text">Advocate</strong> takes a strong position and argues for it</li>
+                    <li><strong className="text-deepr-text">Challenger</strong> attacks the argument, finding flaws and weaknesses</li>
+                    <li><strong className="text-deepr-text">Arbiter</strong> evaluates both sides and synthesizes the best conclusion</li>
+                  </ol>
+                  <p>In Smart mode the Arbiter decides whether another round would help, up to {maxCycles} rounds.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
 
       <div className="card">
@@ -409,29 +433,6 @@ export function AdversarialView() {
         </div>
       )}
 
-      {!started && (
-        <div className="mt-12">
-          <div className="card bg-gradient-to-br from-deepr-card to-deepr-accent/5 border-deepr-accent/30">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-deepr-accent/20 rounded-full flex items-center justify-center flex-shrink-0">
-                <Swords className="w-6 h-6 text-deepr-accent" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-deepr-text mb-2">How Adversarial Debate Works</h3>
-                <div className="text-deepr-text-muted space-y-2">
-                  <p>Three roles debate in rounds:</p>
-                  <ol className="list-decimal list-inside space-y-1 ml-2">
-                    <li><strong className="text-deepr-text">Advocate</strong> takes a strong position and argues for it</li>
-                    <li><strong className="text-deepr-text">Challenger</strong> attacks the argument, finding flaws and weaknesses</li>
-                    <li><strong className="text-deepr-text">Arbiter</strong> evaluates both sides and synthesizes the best conclusion</li>
-                  </ol>
-                  <p className="mt-2">In Smart mode the Arbiter decides whether another round would help, up to {maxCycles} rounds.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
