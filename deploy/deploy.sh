@@ -219,6 +219,10 @@ case "${1:-}" in
     # Local check, no ssh: build the release tarball for HEAD's committed tree.
     out="${2:-}"
     [ -n "$out" ] && [ $# -eq 2 ] || die "usage: bash deploy/deploy.sh --build-only <out.tar>"
+    # GNU tar reads "C:/x.tar" as host:path; use a POSIX path on Git Bash, and make
+    # a relative path absolute before the cd below.
+    if command -v cygpath >/dev/null 2>&1; then out=$(cygpath -u "$out"); fi
+    case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
     cd "$(git rev-parse --show-toplevel)"
     sha=$(git rev-parse --verify HEAD^{commit})
     BUILD_DIR=
