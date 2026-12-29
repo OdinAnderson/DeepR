@@ -1,261 +1,174 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { GitBranch, ArrowDown } from 'lucide-react';
 import { QuestionInput } from './QuestionInput';
 import { RoleCard } from './RoleCard';
 import { FinalDecisionCard } from './FinalDecisionCard';
 import { DxORoleSelector } from './DxORoleSelector';
 import { SaveShareButtons } from './SaveShareButtons';
+import { loadConfig, streamRun } from '../api';
 
-const defaultRoles = [
-  { id: 'lead', name: 'Lead Researcher', model: 'gpt-5.3', focus: 'Primary analysis and synthesis', instructions: 'Conduct thorough research analysis, identify key findings and patterns.' },
-  { id: 'reviewer', name: 'Critical Reviewer', model: 'claude-sonnet-4-5', focus: 'Identify gaps and weaknesses', instructions: 'Critically evaluate the research, identify methodological issues and limitations.' },
-  { id: 'expert', name: 'Domain Expert', model: 'gemini-3-pro', focus: 'Deep domain knowledge', instructions: 'Provide specialized expertise and context from the relevant field.' },
-  { id: 'analyst', name: 'Data Analyst', model: 'gpt-5.2', focus: 'Quantitative reasoning', instructions: 'Focus on data, statistics, and quantitative aspects of the problem.' },
-];
+const PHASES = ['leadResearcher', 'criticalReviewer', 'domainExpert', 'dataAnalyst', 'finalDecision'];
+const PHASE_LABELS = ['Lead', 'Reviewer', 'Expert', 'Analyst', 'Final'];
 
 export function DxOView() {
   const [question, setQuestion] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState(null);
-  const [error, setError] = useState(null);
-  const [roles, setRoles] = useState(defaultRoles);
+  const [stages, setStages] = useState(null); // from the start event: model names per stage
   const [loadingPhase, setLoadingPhase] = useState(null);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState(null);
+  const [roles, setRoles] = useState(null);
+  const [maxChars, setMaxChars] = useState(undefined);
+  const abortRef = useRef(null);
 
-  const phases = ['leadResearcher', 'criticalReviewer', 'domainExpert', 'dataAnalyst', 'finalDecision'];
+  useEffect(() => {
+    loadConfig().then((cfg) => setMaxChars(cfg.limits.maxPromptChars)).catch(() => {});
+    return () => abortRef.current?.abort();
+  }, []);
 
   const handleSubmit = async (questionText) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setQuestion(questionText);
     setIsLoading(true);
     setError(null);
-    setResults(null);
+    setResults({});
+    setStages(null);
+    setDone(false);
+    setLoadingPhase(PHASES[0]);
 
     try {
-      // Use streaming endpoint for sequential reveal
-      const response = await fetch('/api/dxo/stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: questionText, roles }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to get DxO response');
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let partialResults = {};
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              
-              if (data.type === 'complete') {
-                setIsLoading(false);
-                setLoadingPhase(null);
-              } else if (data.type === 'error') {
-                throw new Error(data.message);
-              } else {
-                partialResults = { ...partialResults, [data.type]: data.data };
-                setResults({ ...partialResults });
-                const currentIndex = phases.indexOf(data.type);
-                setLoadingPhase(currentIndex < phases.length - 1 ? phases[currentIndex + 1] : null);
-              }
-            } catch (e) {
-              console.warn('Failed to parse SSE data:', line, e);
-            }
+      await streamRun(
+        'api/dxo/stream',
+        { question: questionText, roles: roles ?? undefined },
+        (event) => {
+          if (event.type === 'start') setStages(event.stages);
+          else if (event.type === 'progress') setLoadingPhase(event.stage);
+          else if (event.type === 'role' || event.type === 'role_error') {
+            setResults((prev) => ({ ...prev, [event.key]: event.data }));
+          } else if (event.type === 'complete') {
+            setResults(event.results);
+            setDone(true);
           }
-        }
-      }
-      
-      if (buffer.startsWith('data: ')) {
-        try {
-          const data = JSON.parse(buffer.slice(6));
-          if (data.type === 'complete') {
-            setIsLoading(false);
-            setLoadingPhase(null);
-          } else if (data.type !== 'error') {
-            partialResults = { ...partialResults, [data.type]: data.data };
-            setResults({ ...partialResults });
-          }
-        } catch (e) {
-          // Ignore incomplete final buffer
-        }
-      }
+        },
+        { signal: controller.signal },
+      );
     } catch (err) {
-      // Fallback to non-streaming endpoint
-      try {
-        const response = await fetch('/api/dxo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: questionText, roles }),
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to get DxO response');
-        }
-
-        const data = await response.json();
-        setResults(data.data);
-      } catch (fallbackErr) {
-        setError(fallbackErr.message);
+      if (err?.name !== 'AbortError') setError(err.message);
+    } finally {
+      if (abortRef.current === controller) {
+        setIsLoading(false);
+        setLoadingPhase(null);
       }
-      setIsLoading(false);
-      setLoadingPhase(null);
     }
   };
 
   const handleReset = () => {
+    abortRef.current?.abort();
     setQuestion('');
     setResults(null);
+    setStages(null);
+    setDone(false);
     setError(null);
     setLoadingPhase(null);
   };
 
   const getPhaseStatus = (phase) => {
+    if (results?.[phase]?.error) return 'error';
     if (results?.[phase]) return 'complete';
-    if (loadingPhase === phase || (isLoading && !results && phase === 'leadResearcher')) return 'loading';
+    if (isLoading && loadingPhase === phase) return 'loading';
     return 'pending';
   };
+  const stageModel = (key) => stages?.find((s) => s.key === key)?.modelName;
+  const started = isLoading || (results && Object.keys(results).length > 0);
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div className="text-center space-y-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-gradient">
-          Decision Orchestrator
-        </h1>
+        <h1 className="text-4xl md:text-5xl font-bold text-gradient">Decision Orchestrator</h1>
         <p className="text-lg text-deepr-text-muted max-w-2xl mx-auto">
-          Inspired by Microsoft's MAI-DxO research. Assign different AI models to 
-          specialized roles for collaborative decision-making, research synthesis, 
-          and problem-solving.
+          Inspired by Microsoft's MAI-DxO research. Different AI models take specialized roles in turn, and a final model
+          makes the call.
         </p>
       </div>
 
-      {/* Question Input */}
-      <QuestionInput 
-        onSubmit={handleSubmit}
-        isLoading={isLoading}
-        onReset={handleReset}
-        hasResults={!!results}
-      />
+      <QuestionInput onSubmit={handleSubmit} isLoading={isLoading} onReset={handleReset} hasResults={!!started} maxChars={maxChars} />
 
-      {/* Role Selector (shown when no results) */}
-      {!results && !isLoading && (
-        <DxORoleSelector
-          roles={roles}
-          onRolesChange={setRoles}
-        />
-      )}
+      {!started && <DxORoleSelector roles={roles} onRolesChange={setRoles} />}
 
-      {/* Error Display */}
       {error && (
-        <div className="card border-deepr-error/50 bg-deepr-error/10">
+        <div className="card border-deepr-error/50 bg-deepr-error/10" role="alert">
           <p className="text-deepr-error">{error}</p>
         </div>
       )}
 
-      {/* Results - Sequential Flow */}
-      {(isLoading || results) && (
+      {started && (
         <div className="space-y-6">
-          {/* Progress Indicator */}
           <div className="flex items-center justify-center gap-2 flex-wrap">
-            {['Lead', 'Reviewer', 'Expert', 'Analyst', 'Final'].map((label, index) => {
-              const phase = phases[index];
+            {PHASE_LABELS.map((label, index) => {
+              const phase = PHASES[index];
               const status = getPhaseStatus(phase);
-              
               return (
                 <div key={phase} className="flex items-center gap-2">
-                  <div className={`
-                    w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold
-                    ${status === 'complete' 
-                      ? 'bg-deepr-success text-white' 
-                      : status === 'loading'
-                        ? 'bg-deepr-accent text-white animate-pulse'
-                        : 'bg-deepr-border text-deepr-text-muted'
-                    }
-                  `}>
-                    {status === 'complete' ? '✓' : index + 1}
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                      status === 'complete'
+                        ? 'bg-deepr-success text-white'
+                        : status === 'error'
+                          ? 'bg-deepr-error text-white'
+                          : status === 'loading'
+                            ? 'bg-deepr-accent text-white animate-pulse'
+                            : 'bg-deepr-border text-deepr-text-muted'
+                    }`}
+                  >
+                    {status === 'complete' ? '✓' : status === 'error' ? '!' : index + 1}
                   </div>
-                  <span className={`text-sm ${
-                    status === 'complete' ? 'text-deepr-success' :
-                    status === 'loading' ? 'text-deepr-accent' :
-                    'text-deepr-text-muted'
-                  }`}>
+                  <span
+                    className={`text-sm ${
+                      status === 'complete'
+                        ? 'text-deepr-success'
+                        : status === 'error'
+                          ? 'text-deepr-error'
+                          : status === 'loading'
+                            ? 'text-deepr-accent'
+                            : 'text-deepr-text-muted'
+                    }`}
+                  >
                     {label}
                   </span>
-                  {index < 4 && (
-                    <ArrowDown className="w-4 h-4 text-deepr-border mx-2 rotate-[-90deg]" />
-                  )}
+                  {index < 4 && <ArrowDown className="w-4 h-4 text-deepr-border mx-2 rotate-[-90deg]" />}
                 </div>
               );
             })}
           </div>
 
-          {/* Role Cards */}
           <div className="space-y-4">
-            {/* Lead Researcher */}
-            <RoleCard
-              role={results?.leadResearcher}
-              stepNumber={1}
-              isLoading={getPhaseStatus('leadResearcher') === 'loading'}
-              delay={0}
-            />
-
-            {/* Critical Reviewer */}
-            {(results?.leadResearcher || getPhaseStatus('criticalReviewer') === 'loading') && (
-              <RoleCard
-                role={results?.criticalReviewer}
-                stepNumber={2}
-                isLoading={getPhaseStatus('criticalReviewer') === 'loading'}
-                delay={200}
-              />
+            {PHASES.slice(0, 4).map((phase, i) =>
+              results?.[phase] || getPhaseStatus(phase) === 'loading' ? (
+                <RoleCard
+                  key={phase}
+                  role={results?.[phase]}
+                  stepNumber={i + 1}
+                  isLoading={getPhaseStatus(phase) === 'loading'}
+                  loadingLabel={stageModel(phase)}
+                  delay={i * 200}
+                />
+              ) : null,
             )}
 
-            {/* Domain Expert */}
-            {(results?.criticalReviewer || getPhaseStatus('domainExpert') === 'loading') && (
-              <RoleCard
-                role={results?.domainExpert}
-                stepNumber={3}
-                isLoading={getPhaseStatus('domainExpert') === 'loading'}
-                delay={400}
-              />
-            )}
-
-            {/* Data Analyst */}
-            {(results?.domainExpert || getPhaseStatus('dataAnalyst') === 'loading') && (
-              <RoleCard
-                role={results?.dataAnalyst}
-                stepNumber={4}
-                isLoading={getPhaseStatus('dataAnalyst') === 'loading'}
-                delay={600}
-              />
-            )}
-
-            {/* Final Decision */}
-            {(results?.dataAnalyst || getPhaseStatus('finalDecision') === 'loading') && (
+            {(results?.finalDecision || getPhaseStatus('finalDecision') === 'loading') && (
               <div className="mt-8">
                 <FinalDecisionCard
                   decision={results?.finalDecision}
                   isLoading={getPhaseStatus('finalDecision') === 'loading'}
+                  loadingLabel={stageModel('finalDecision')}
                 />
-                {results?.finalDecision && getPhaseStatus('finalDecision') === 'complete' && (
-                  <div className="flex justify-end mt-4">
-                    <SaveShareButtons
-                      prompt={question}
-                      mode="dxo"
-                      config={{ roles }}
-                      results={results}
-                    />
+                {done && (
+                  <div className="flex justify-end items-center gap-4 mt-4">
+                    <span className="text-sm text-deepr-success" data-testid="run-complete">Decision complete</span>
+                    <SaveShareButtons prompt={question} mode="dxo" config={{ roles: stages }} results={results} />
                   </div>
                 )}
               </div>
@@ -264,8 +177,7 @@ export function DxOView() {
         </div>
       )}
 
-      {/* Explanation (shown when no results) */}
-      {!results && !isLoading && (
+      {!started && (
         <div className="mt-12">
           <div className="card bg-gradient-to-br from-deepr-card to-deepr-accent/5 border-deepr-accent/30">
             <div className="flex items-start gap-4">
@@ -273,19 +185,14 @@ export function DxOView() {
                 <GitBranch className="w-6 h-6 text-deepr-accent" />
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-deepr-text mb-2">
-                  How DxO Works
-                </h3>
+                <h3 className="text-lg font-semibold text-deepr-text mb-2">How DxO Works</h3>
                 <div className="text-deepr-text-muted space-y-2">
-                  <p>
-                    The Decision Orchestrator (DxO) framework assigns specialized roles to different AI models, 
-                    creating a collaborative decision-making process:
-                  </p>
+                  <p>The Decision Orchestrator (DxO) assigns specialized roles to different AI models:</p>
                   <ol className="list-decimal list-inside space-y-1 ml-2">
                     <li><strong className="text-deepr-text">Lead Researcher</strong> provides initial analysis and recommendations</li>
                     <li><strong className="text-deepr-text">Critical Reviewer</strong> identifies gaps, weaknesses, and alternatives</li>
                     <li><strong className="text-deepr-text">Domain Expert</strong> adds specialized knowledge and best practices</li>
-                    <li><strong className="text-deepr-text">Data Analyst</strong> provides quantitative analysis and data-driven insights</li>
+                    <li><strong className="text-deepr-text">Data Analyst</strong> provides quantitative analysis</li>
                     <li><strong className="text-deepr-text">Final Decision</strong> synthesizes all inputs into a revised recommendation</li>
                   </ol>
                 </div>

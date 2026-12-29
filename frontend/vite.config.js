@@ -1,65 +1,28 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-// https://vitejs.dev/config/
+// The app is served under a sub-path in production (https://beachmonkey.ai/deepr/),
+// so every URL in the build is relative: base './' for assets, and the code calls the
+// API as 'api/...' (relative to the page). No service worker.
+//
+// `npm run dev` here serves the UI on http://localhost:5173/ and forwards api/ to the
+// Node server (npm run dev at the repo root, port 9010). changeOrigin stays false so
+// the server's same-origin check sees matching Origin and Host.
 export default defineConfig({
-  plugins: [
-    react(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.svg'],
-      manifest: {
-        name: 'DeepR AI Frameworks',
-        short_name: 'DeepR',
-        description: 'AI decision-making framework demo showcasing LLM Council and DxO orchestration patterns',
-        theme_color: '#8b5cf6',
-        background_color: '#0f0f23',
-        display: 'standalone',
-        scope: '/',
-        start_url: '/',
-        orientation: 'portrait',
-        icons: [
-          {
-            src: '/icon-192x192.svg',
-            sizes: '192x192',
-            type: 'image/svg+xml'
-          },
-          {
-            src: '/icon-512x512.svg',
-            sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          }
-        ]
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/.*\.replit\.dev\/api\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24
-              }
-            }
-          }
-        ]
-      }
-    })
-  ],
+  base: './',
+  plugins: [react()],
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+  },
   server: {
-    host: '0.0.0.0',
-    port: 5000,
-    allowedHosts: true,
+    host: '127.0.0.1',
+    port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
-      }
-    }
-  }
-})
+        target: `http://127.0.0.1:${process.env.PORT || 9010}`,
+        changeOrigin: false,
+      },
+    },
+  },
+});

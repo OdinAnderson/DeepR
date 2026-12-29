@@ -8,18 +8,17 @@ const quickPrompts = [
   { label: 'AI Strategy', prompt: 'How should a mid-size company approach implementing AI/ML capabilities?' },
 ];
 
-export function QuestionInput({ onSubmit, isLoading, onReset, hasResults }) {
+export const DEFAULT_MAX_PROMPT_CHARS = 2000;
+
+export function QuestionInput({ onSubmit, isLoading, onReset, hasResults, maxChars = DEFAULT_MAX_PROMPT_CHARS }) {
   const [question, setQuestion] = useState('');
+  const tooLong = question.trim().length > maxChars;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (question.trim() && !isLoading) {
+    if (question.trim() && !tooLong && !isLoading) {
       onSubmit(question.trim());
     }
-  };
-
-  const handleQuickPrompt = (prompt) => {
-    setQuestion(prompt);
   };
 
   const handleReset = () => {
@@ -40,16 +39,21 @@ export function QuestionInput({ onSubmit, isLoading, onReset, hasResults }) {
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Enter your research question or topic... e.g., 'What are the pros and cons of different database architectures for a high-traffic e-commerce platform?'"
           className="textarea-field min-h-[120px]"
+          maxLength={maxChars}
+          aria-label="Research prompt"
           disabled={isLoading}
         />
+        <div className={`mt-1 text-xs text-right ${tooLong ? 'text-deepr-error' : 'text-deepr-text-muted'}`}>
+          {question.length} / {maxChars}
+        </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-sm text-deepr-text-muted">Quick prompts:</span>
           {quickPrompts.map((item) => (
             <button
               key={item.label}
               type="button"
-              onClick={() => handleQuickPrompt(item.prompt)}
+              onClick={() => setQuestion(item.prompt)}
               className="btn-secondary text-sm px-3 py-1.5"
               disabled={isLoading}
             >
@@ -62,7 +66,7 @@ export function QuestionInput({ onSubmit, isLoading, onReset, hasResults }) {
           <button
             type="submit"
             className="btn-primary flex-1 justify-center"
-            disabled={!question.trim() || isLoading}
+            disabled={!question.trim() || tooLong || isLoading}
           >
             {isLoading ? (
               <>

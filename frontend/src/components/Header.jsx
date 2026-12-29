@@ -1,7 +1,7 @@
 const navItems = [
   { id: 'council', label: 'Council' },
   { id: 'dxo', label: 'DxO' },
-  { id: 'adversarial', label: 'Adversarial' },
+  { id: 'adversarial', label: 'Debate' },
 ];
 
 export function Header({ mode, onModeChange }) {

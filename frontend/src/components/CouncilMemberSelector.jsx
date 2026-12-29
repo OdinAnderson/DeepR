@@ -1,69 +1,35 @@
 import { useState, useEffect } from 'react';
-import { CheckSquare, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
-
-const defaultSelectedMembers = ['gpt-5.3', 'claude-sonnet-4-5', 'gemini-3-flash'];
-const defaultChairman = 'gpt-5.3';
+import { CheckSquare, Loader2 } from 'lucide-react';
+import { loadConfig } from '../api';
 
 export function CouncilMemberSelector({ selectedMembers, onSelectionChange, chairmanModel, onChairmanChange }) {
-  const [availableModels, setAvailableModels] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [expandedProviders, setExpandedProviders] = useState({});
+  const [config, setConfig] = useState(null);
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
-    const fetchConfig = async () => {
-      try {
-        const response = await fetch('/api/config');
-        const data = await response.json();
-        setAvailableModels(data.availableModels || []);
-        
-        const providers = [...new Set((data.availableModels || []).map(m => m.providerKey || m.provider))];
-        setExpandedProviders(providers.reduce((acc, p) => ({ ...acc, [p]: true }), {}));
-        
-        if (data.availableModels?.length && selectedMembers.length === 0) {
-          onSelectionChange(defaultSelectedMembers.filter(id => 
-            data.availableModels.some(m => m.id === id)
-          ));
-        }
-        if (data.availableModels?.length && !chairmanModel) {
-          const defaultChairExists = data.availableModels.some(m => m.id === defaultChairman);
-          onChairmanChange(defaultChairExists ? defaultChairman : data.availableModels[0]?.id);
-        }
-      } catch (err) {
-        console.error('Failed to fetch config:', err);
-      } finally {
-        setLoading(false);
-      }
+    let alive = true;
+    loadConfig()
+      .then((cfg) => {
+        if (!alive) return;
+        setConfig(cfg);
+        if (selectedMembers.length === 0) onSelectionChange([...cfg.defaults.council.members]);
+        if (!chairmanModel) onChairmanChange(cfg.defaults.council.chairman);
+      })
+      .catch((err) => alive && setLoadError(err.message));
+    return () => {
+      alive = false;
     };
-    fetchConfig();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleMember = (modelId) => {
-    if (selectedMembers.includes(modelId)) {
-      onSelectionChange(selectedMembers.filter(id => id !== modelId));
-    } else {
-      onSelectionChange([...selectedMembers, modelId]);
-    }
-  };
-
-  const toggleProvider = (providerKey) => {
-    setExpandedProviders(prev => ({ ...prev, [providerKey]: !prev[providerKey] }));
-  };
-
-  const groupedModels = availableModels.reduce((acc, model) => {
-    const key = model.providerKey || model.provider;
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(model);
-    return acc;
-  }, {});
-
-  const providerLabels = {
-    openai: { name: 'OpenAI', icon: '🤖', color: '#10B981' },
-    anthropic: { name: 'Anthropic', icon: '🧠', color: '#EA580C' },
-    gemini: { name: 'Google Gemini', icon: '✨', color: '#4285F4' },
-    openrouter: { name: 'OpenRouter (300+ Models)', icon: '🌐', color: '#7C3AED' },
-  };
-
-  if (loading) {
+  if (loadError) {
+    return (
+      <div className="card border-deepr-error/50 bg-deepr-error/10">
+        <p className="text-deepr-error">Could not load the model list: {loadError}</p>
+      </div>
+    );
+  }
+  if (!config) {
     return (
       <div className="card flex items-center justify-center py-8">
         <Loader2 className="w-6 h-6 text-deepr-accent animate-spin" />
@@ -72,93 +38,56 @@ export function CouncilMemberSelector({ selectedMembers, onSelectionChange, chai
     );
   }
 
+  const { minCouncilMembers: min, maxCouncilMembers: max } = config.limits;
+  const toggleMember = (id) => {
+    if (selectedMembers.includes(id)) onSelectionChange(selectedMembers.filter((m) => m !== id));
+    else if (selectedMembers.length < max) onSelectionChange([...selectedMembers, id]);
+  };
+
   return (
     <div className="space-y-6">
       <div className="card">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
           <h3 className="text-lg font-semibold text-deepr-text">Council Members</h3>
-          <span className="text-sm text-deepr-text-muted">
-            {selectedMembers.length} selected | Select 2+ models for best results
+          <span className={`text-sm ${selectedMembers.length < min ? 'text-deepr-error' : 'text-deepr-text-muted'}`}>
+            {selectedMembers.length} selected | pick {min} to {max}
           </span>
         </div>
-        
-        <div className="space-y-4">
-          {Object.entries(groupedModels).map(([providerKey, models]) => {
-            const provider = providerLabels[providerKey] || { name: providerKey, icon: '🔮', color: '#6B7280' };
-            const isExpanded = expandedProviders[providerKey];
-            const selectedCount = models.filter(m => selectedMembers.includes(m.id)).length;
-            
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {config.models.map((model) => {
+            const isSelected = selectedMembers.includes(model.id);
+            const disabled = !isSelected && selectedMembers.length >= max;
             return (
-              <div key={providerKey} className="border border-deepr-border rounded-lg overflow-hidden">
-                <button
-                  onClick={() => toggleProvider(providerKey)}
-                  className="w-full flex items-center justify-between p-3 bg-deepr-card hover:bg-deepr-hover transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">{provider.icon}</span>
-                    <span className="font-medium text-deepr-text">{provider.name}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-deepr-border text-deepr-text-muted">
-                      {models.length} models
-                    </span>
-                    {selectedCount > 0 && (
-                      <span 
-                        className="text-xs px-2 py-0.5 rounded-full text-white"
-                        style={{ backgroundColor: provider.color }}
-                      >
-                        {selectedCount} selected
-                      </span>
-                    )}
+              <button
+                key={model.id}
+                type="button"
+                onClick={() => toggleMember(model.id)}
+                disabled={disabled}
+                aria-pressed={isSelected}
+                className={`relative p-3 rounded-lg border text-left transition-all duration-200 ${
+                  isSelected
+                    ? 'border-2'
+                    : 'border-deepr-border bg-deepr-card hover:bg-deepr-hover'
+                } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                style={{
+                  borderColor: isSelected ? model.color : undefined,
+                  backgroundColor: isSelected ? `${model.color}15` : undefined,
+                }}
+              >
+                <div className="flex items-start gap-2">
+                  <div
+                    className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5 ${isSelected ? '' : 'border border-deepr-border'}`}
+                    style={{ backgroundColor: isSelected ? model.color : undefined }}
+                  >
+                    {isSelected && <CheckSquare className="w-3 h-3 text-white" />}
                   </div>
-                  {isExpanded ? (
-                    <ChevronUp className="w-5 h-5 text-deepr-text-muted" />
-                  ) : (
-                    <ChevronDown className="w-5 h-5 text-deepr-text-muted" />
-                  )}
-                </button>
-                
-                {isExpanded && (
-                  <div className="p-3 bg-deepr-bg/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {models.map((model) => {
-                      const isSelected = selectedMembers.includes(model.id);
-                      const color = model.color || '#6B7280';
-                      
-                      return (
-                        <button
-                          key={model.id}
-                          onClick={() => toggleMember(model.id)}
-                          className={`
-                            relative p-3 rounded-lg border text-left transition-all duration-200
-                            ${isSelected 
-                              ? 'border-2 bg-opacity-10' 
-                              : 'border-deepr-border bg-deepr-card hover:border-deepr-border/80 hover:bg-deepr-hover'
-                            }
-                          `}
-                          style={{ 
-                            borderColor: isSelected ? color : undefined,
-                            backgroundColor: isSelected ? `${color}15` : undefined
-                          }}
-                        >
-                          <div className="flex items-start gap-2">
-                            <div 
-                              className={`
-                                w-5 h-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5
-                                ${isSelected ? '' : 'border border-deepr-border'}
-                              `}
-                              style={{ backgroundColor: isSelected ? color : undefined }}
-                            >
-                              {isSelected && <CheckSquare className="w-3 h-3 text-white" />}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="font-medium text-deepr-text text-sm truncate">{model.name}</div>
-                              <div className="text-xs text-deepr-text-muted truncate">{model.description}</div>
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-deepr-text text-sm truncate">{model.name}</div>
+                    <div className="text-xs text-deepr-text-muted truncate">{model.provider}</div>
                   </div>
-                )}
-              </div>
+                </div>
+              </button>
             );
           })}
         </div>
@@ -169,24 +98,17 @@ export function CouncilMemberSelector({ selectedMembers, onSelectionChange, chai
           <h3 className="text-lg font-semibold text-deepr-text">Chairperson</h3>
           <p className="text-sm text-deepr-text-muted">Synthesizes the final answer from all council members</p>
         </div>
-        
         <select
           value={chairmanModel}
           onChange={(e) => onChairmanChange(e.target.value)}
           className="input-field"
+          aria-label="Chairperson model"
         >
-          {Object.entries(groupedModels).map(([providerKey, models]) => {
-            const provider = providerLabels[providerKey] || { name: providerKey };
-            return (
-              <optgroup key={providerKey} label={`${provider.icon || ''} ${provider.name}`}>
-                {models.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.name} - {model.description}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
+          {config.models.map((model) => (
+            <option key={model.id} value={model.id}>
+              {model.name} ({model.provider})
+            </option>
+          ))}
         </select>
       </div>
     </div>

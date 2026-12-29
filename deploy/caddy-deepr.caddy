@@ -1,0 +1,20 @@
+# DeepR — paste inside the existing `beachmonkey.ai {` site block in
+# /etc/caddy/Caddyfile, ABOVE that block's catch-all `handle {` (next to Ruin's).
+# Public URL: https://beachmonkey.ai/deepr/
+#
+# handle_path strips /deepr before proxying, so the app sees /, /api/... and /healthz,
+# and its relative URLs resolve under /deepr/. Caddy keeps the Host header (the app's
+# same-origin check compares it with Origin) and sets X-Forwarded-For; the app trusts
+# only the rightmost entry, and only from loopback. flush_interval -1 passes the
+# server-sent events of a run through as they are written.
+
+	redir /deepr /deepr/ 308
+
+	handle_path /deepr/* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy 127.0.0.1:9010 {
+			flush_interval -1
+		}
+	}
