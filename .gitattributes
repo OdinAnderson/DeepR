@@ -1,0 +1,7 @@
+# Everything shipped to oaks must have LF line endings (git archive honors this).
+* text=auto eol=lf
+*.sh text eol=lf
+*.service text eol=lf
+*.caddy text eol=lf
+*.svg text eol=lf
+*.png binary

@@ -5,25 +5,31 @@ function generateCouncilMarkdown(prompt, config, results) {
   let md = `# DeepR Council Analysis\n\n`;
   md += `**Prompt:** ${prompt}\n\n`;
   
-  if (config.selectedMembers?.length) {
-    md += `**Council Members:** ${config.selectedMembers.join(', ')}\n`;
+  if (config.members?.length) {
+    md += `**Council Members:** ${config.members.join(', ')}\n`;
   }
-  if (config.chairmanModel) {
-    md += `**Chairman Model:** ${config.chairmanModel}\n`;
+  if (config.chairman) {
+    md += `**Chairman Model:** ${config.chairman}\n`;
   }
   md += `\n---\n\n`;
-  
+
   if (results.members?.length) {
     md += `## Council Member Responses\n\n`;
     for (const member of results.members) {
-      md += `### ${member.model || member.id}\n\n`;
-      md += `${member.analysis || member.response || ''}\n\n`;
+      md += `### ${member.name}\n\n`;
+      if (member.error) {
+        md += `*${member.name} ${member.error}.*\n\n`;
+        continue;
+      }
+      md += `${member.summary || ''}\n\n${member.reasoning && member.reasoning !== member.summary ? `${member.reasoning}\n\n` : ''}`;
     }
   }
-  
+
   if (results.chairman) {
-    md += `## Chairman's Synthesis\n\n`;
-    md += `**Consensus Score:** ${results.chairman.consensusScore}%\n\n`;
+    md += `## Chairman's Synthesis (${results.chairman.modelName})\n\n`;
+    if (results.chairman.consensusScore != null) {
+      md += `**Consensus Score:** ${results.chairman.consensusScore}%\n\n`;
+    }
     
     if (results.chairman.agreements?.length) {
       md += `**Key Agreements:**\n`;
@@ -53,7 +59,7 @@ function generateDxOMarkdown(prompt, config, results) {
   md += `**Prompt:** ${prompt}\n\n`;
   
   if (config.roles?.length) {
-    md += `**Roles:** ${config.roles.map(r => r.name).join(', ')}\n`;
+    md += `**Roles:** ${config.roles.map(r => `${r.role} (${r.modelName})`).join(', ')}\n`;
   }
   md += `\n---\n\n`;
   
@@ -68,26 +74,20 @@ function generateDxOMarkdown(prompt, config, results) {
     if (results[key]) {
       const role = results[key];
       md += `## ${role.role || title}\n\n`;
-      if (role.model) {
-        md += `*Model: ${role.model}*\n\n`;
+      if (role.modelName) {
+        md += `*Model: ${role.modelName}*\n\n`;
       }
-      md += `${role.analysis || role.content || ''}\n\n`;
+      md += role.error ? `*${role.modelName} ${role.error}.*\n\n` : `${role.content || ''}\n\n`;
     }
   }
   
   if (results.finalDecision) {
     const fd = results.finalDecision;
     md += `## ${fd.title || fd.role || 'Final Decision'}\n\n`;
-    
-    if (fd.revisions?.length) {
-      md += `**Key Revisions Made:**\n`;
-      for (const rev of fd.revisions) {
-        md += `- ~~${rev.from}~~ → **${rev.to}** *(${rev.reason})*\n`;
-      }
-      md += `\n`;
+    if (fd.modelName) {
+      md += `*Model: ${fd.modelName}*\n\n`;
     }
-    
-    md += `${fd.content || fd.analysis || ''}\n\n`;
+    md += `${fd.content || ''}\n\n`;
   }
   
   return md;
@@ -96,7 +96,10 @@ function generateDxOMarkdown(prompt, config, results) {
 function generateAdversarialMarkdown(prompt, config, results) {
   let md = `# DeepR Adversarial Debate\n\n`;
   md += `**Topic:** ${prompt}\n\n`;
-  md += `**Turn Limit:** ${config.turnLimit === 'smart' ? 'Smart (AI-determined)' : `${config.turnLimit} cycle(s)`}\n\n`;
+  md += `**Turn Limit:** ${config.turnLimit === 'smart' ? 'Smart (AI-determined)' : `${config.turnLimit} round(s)`}\n\n`;
+  if (config.roles) {
+    md += `**Models:** Advocate ${config.roles.advocate}, Challenger ${config.roles.challenger}, Arbiter ${config.roles.arbiter}\n\n`;
+  }
   md += `---\n\n`;
   
   if (results.summary) {

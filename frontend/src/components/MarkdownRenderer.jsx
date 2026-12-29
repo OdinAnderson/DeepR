@@ -1,17 +1,18 @@
 import ReactMarkdown from 'react-markdown';
 
+// Model output is untrusted. react-markdown never renders raw HTML (no rehype-raw)
+// and its default URL transform drops javascript:/data: links. Images are not
+// rendered at all (a remote image would be a tracking beacon; CSP blocks them anyway).
+const DISALLOWED = ['img'];
+
 export function MarkdownRenderer({ content }) {
-  if (!content || content.trim().length === 0) {
-    return (
-      <div className="markdown-content text-deepr-text-muted italic">
-        No content available for this response.
-      </div>
-    );
-  }
+  if (typeof content !== 'string' || content.trim().length === 0) return null;
 
   return (
     <div className="markdown-content">
       <ReactMarkdown
+        disallowedElements={DISALLOWED}
+        unwrapDisallowed
         components={{
           h1: ({ children }) => <h1 className="text-2xl font-bold mb-4 mt-6 text-deepr-text">{children}</h1>,
           h2: ({ children }) => <h2 className="text-xl font-semibold mb-3 mt-5 text-deepr-text">{children}</h2>,
@@ -21,10 +22,12 @@ export function MarkdownRenderer({ content }) {
           ol: ({ children }) => <ol className="list-decimal list-inside mb-4 space-y-1 text-deepr-text-muted">{children}</ol>,
           li: ({ children }) => <li className="leading-relaxed">{children}</li>,
           strong: ({ children }) => <strong className="font-semibold text-deepr-text">{children}</strong>,
-          code: ({ inline, children }) => 
-            inline 
-              ? <code className="bg-deepr-bg px-2 py-1 rounded text-sm text-deepr-accent">{children}</code>
-              : <code>{children}</code>,
+          code: ({ inline, children }) =>
+            inline ? (
+              <code className="bg-deepr-bg px-2 py-1 rounded text-sm text-deepr-accent">{children}</code>
+            ) : (
+              <code>{children}</code>
+            ),
           pre: ({ children }) => <pre className="bg-deepr-bg p-4 rounded-lg overflow-x-auto mb-4 text-sm">{children}</pre>,
           table: ({ children }) => (
             <div className="overflow-x-auto mb-4">
@@ -34,8 +37,14 @@ export function MarkdownRenderer({ content }) {
           thead: ({ children }) => <thead className="bg-deepr-bg">{children}</thead>,
           th: ({ children }) => <th className="border border-deepr-border px-4 py-2 text-left font-semibold text-deepr-text">{children}</th>,
           td: ({ children }) => <td className="border border-deepr-border px-4 py-2 text-deepr-text-muted">{children}</td>,
-          blockquote: ({ children }) => <blockquote className="border-l-4 border-deepr-accent pl-4 my-4 italic text-deepr-text-muted">{children}</blockquote>,
-          a: ({ children, href }) => <a href={href} className="text-deepr-accent hover:underline" target="_blank" rel="noopener noreferrer">{children}</a>,
+          blockquote: ({ children }) => (
+            <blockquote className="border-l-4 border-deepr-accent pl-4 my-4 italic text-deepr-text-muted">{children}</blockquote>
+          ),
+          a: ({ children, href }) => (
+            <a href={href} className="text-deepr-accent hover:underline" target="_blank" rel="noopener noreferrer nofollow">
+              {children}
+            </a>
+          ),
           hr: () => <hr className="border-deepr-border my-6" />,
         }}
       >

@@ -1,27 +1,18 @@
 {
-  "name": "deepr-ai-frameworks",
-  "version": "1.0.0",
-  "description": "AI Decision Frameworks Demo - LLM Council, DxO & Adversarial Debate",
+  "name": "deepr",
+  "version": "2.0.0",
+  "description": "DeepR: multi-model deliberation demo (Council, DxO, Debate) on OpenRouter",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
-    "dev:frontend": "cd frontend && npm run dev",
-    "dev:backend": "cd backend && npm run dev",
-    "install:all": "npm install && cd frontend && npm install && cd ../backend && npm install",
-    "build": "cd frontend && npm run build"
-  },
-  "devDependencies": {
-    "concurrently": "^8.2.2"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.71.2",
-    "@google/genai": "^1.35.0",
-    "drizzle-zod": "^0.8.3",
-    "openai": "^6.16.0",
-    "p-limit": "^7.2.0",
-    "p-retry": "^7.1.1",
-    "vite-plugin-pwa": "^1.2.0",
-    "zod": "^4.3.5",
-    "zod-validation-error": "^5.0.0"
+    "start": "node start.js",
+    "dev": "node --watch start.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "proxy": "node scripts/prefix-proxy.mjs",
+    "test": "node --test test/unit.test.mjs test/runs.test.mjs test/limits.test.mjs test/prefix.test.mjs"
   }
 }

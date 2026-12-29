@@ -1,0 +1,65 @@
+# DeepR on oaks — SYSTEM unit, installed at /etc/systemd/system/deepr.service.
+#
+# The server binds 127.0.0.1:9010 only; Caddy publishes it at
+# https://beachmonkey.ai/deepr/ (see caddy-deepr.caddy). Nothing listens publicly.
+#
+# Code runs from /opt/deepr/current, a symlink that deploy/deploy.sh switches between
+# releases under /opt/deepr/releases/. The entry point is start.js, which always
+# listens; server.js only builds the app (so the symlink cannot stop it starting).
+# A release is plain files (start.js, server.js, lib/, dist/, package.json): no
+# node_modules, nothing installed or built on this host.
+
+[Unit]
+Description=DeepR multi-model deliberation demo (web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# A throwaway UID allocated per start; it owns nothing on disk except its state dir.
+DynamicUser=yes
+
+# /var/lib/deepr (via /var/lib/private), exported as STATE_DIRECTORY. Holds only
+# budget.json: {"date","runs","spendUsd"} for the current UTC day.
+StateDirectory=deepr
+StateDirectoryMode=0700
+
+# root:root 0600, holding DEEPR_API_KEY and optional DEEPR_* overrides.
+# systemd reads it as root BEFORE dropping to the dynamic user, so the service gets
+# the variables but its UID cannot open the file.
+EnvironmentFile=/etc/deepr/deepr.env
+Environment=PORT=9010
+Environment=NODE_ENV=production
+
+WorkingDirectory=/opt/deepr/current
+ExecStart=/usr/local/bin/node /opt/deepr/current/start.js
+
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# --- Hardening -----------------------------------------------------------
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native
+# No MemoryDenyWriteExecute: V8's JIT needs W+X pages.
+# The built frontend (~0.5 MB) is held in memory; runs are a few concurrent fetches.
+MemoryMax=256M
+
+# Outbound only to the public internet (OpenRouter). Link-local (cloud metadata)
+# and private LAN ranges are denied; loopback stays allowed so Caddy can reach the
+# listener.
+IPAddressDeny=169.254.0.0/16 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fe80::/10 fc00::/7
+
+[Install]
+WantedBy=multi-user.target
